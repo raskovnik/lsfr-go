@@ -6,6 +6,6 @@
 #   --working-dir=<path>: Directory where your program should write files
 
 
-  exec go run /home/raskovnic/Projects/lsfrt/cmd/server/main.go "$@"
+  exec go run /home/raskovnic/Projects/lsfr-go/cmd/server/main.go "$@"
 #   exec python main.py "$@"
 #   exec ./my-program "$@"

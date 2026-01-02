@@ -32,9 +32,12 @@ type WALRecord struct {
 }
 
 type WAL struct {
-	mu   sync.RWMutex
-	file *os.File
-	enc  *json.Encoder
+	mu       sync.RWMutex
+	file     *os.File
+	enc      *json.Encoder
+	lastSync time.Time
+	syncing  bool
+	cond     *sync.Cond
 }
 
 func OpenWAL(path string) (*WAL, error) {
@@ -44,21 +47,43 @@ func OpenWAL(path string) (*WAL, error) {
 		return nil, err
 	}
 
-	return &WAL{
+	w := &WAL{
 		file: f,
 		enc:  json.NewEncoder(f),
-	}, nil
+	}
+	w.cond = sync.NewCond(&w.mu)
+	return w, nil
 }
 
 func (w *WAL) Append(rec WALRecord) error {
 	w.mu.Lock()
-	defer w.mu.Unlock()
 
+	// encode the record
 	if err := w.enc.Encode(rec); err != nil {
+		w.mu.Unlock()
 		return err
 	}
 
-	return w.file.Sync()
+	// if someone is already syncing, wait for their sync to complete -> our write is already in the buffer, their sync covers us
+	for w.syncing {
+		w.cond.Wait()
+		w.mu.Unlock()
+		return nil
+	}
+
+	// mark wer're syncing
+	w.syncing = true
+	w.mu.Unlock()
+
+	// sync without holding lock - avoid context deadline exceeded
+	err := w.file.Sync()
+
+	w.mu.Lock()
+	w.syncing = false
+	w.cond.Broadcast() // wake up waiters
+	w.mu.Unlock()
+
+	return err
 }
 
 func (kv *KV) TruncateWAL() error {
