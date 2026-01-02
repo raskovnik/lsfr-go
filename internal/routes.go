@@ -1,14 +1,13 @@
-package api
+package internal
 
 import (
 	"log"
-	"lsfrt/internal/api/handlers"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 )
 
-func SetupRoutes(store *handlers.KV) http.Handler {
+func SetupRoutes(store *KV) http.Handler {
 	r := chi.NewRouter()
 
 	if err := store.LoadFromDisk(); err != nil {

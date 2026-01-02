@@ -2,11 +2,10 @@ package main
 
 import (
 	"context"
+	"distributed-key-value-store/internal"
 	"flag"
 	"fmt"
 	"log"
-	"lsfrt/internal/api"
-	"lsfrt/internal/api/handlers"
 	"net/http"
 	"os"
 	"os/signal"
@@ -25,7 +24,7 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	wal, err := handlers.OpenWAL(filepath.Join(*WorkingDir, "wal.jsonl"))
+	wal, err := internal.OpenWAL(filepath.Join(*WorkingDir, "wal.jsonl"))
 
 	if wal == nil {
 		fmt.Println("wal from main.go is nil")
@@ -36,14 +35,14 @@ func main() {
 		log.Fatal(err)
 	}
 
-	KVStore := &handlers.KV{
+	KVStore := &internal.KV{
 		KVStore: make(map[string]string),
 		Path:    *WorkingDir,
 		WAL:     wal,
 	}
 
 	// start server
-	router := api.SetupRoutes(KVStore)
+	router := internal.SetupRoutes(KVStore)
 
 	// take periodic snapshots
 	go func() {
